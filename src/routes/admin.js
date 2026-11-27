@@ -5,9 +5,9 @@ const { listBookings } = require('../data/store');
 const cards = require('../data/cards');
 const { enviarImagem, criarUploadAssinado } = require('../data/storage');
 const inicio = require('../data/inicio');
+const supabase = require('../data/supabase');
 
 // Limite simples de tentativas de login por IP (em memória).
-// Em ambiente serverless é um freio parcial: cada instância tem seu próprio contador.
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 const attempts = new Map();
@@ -79,13 +79,118 @@ router.get('/bookings', auth.requireAdmin, async (req, res) => {
   }
 });
 
+// ===== Gestão de Agendamentos (Editar, Excluir e Chat) =====
+
+router.put('/bookings/:id', auth.requireAdmin, async (req, res) => {
+  const id = req.params.id;
+  const { nome, contato, data, pessoas, experiencia, restricoes } = req.body || {};
+
+  if (!nome || !contato || !data || !pessoas || !experiencia) {
+    return res.status(400).json({ message: 'Preencha todos os campos obrigatórios.' });
+  }
+
+  try {
+    const { data: updated, error } = await supabase
+      .from('agendamentos')
+      .update({ nome, contato, data, pessoas: Number(pessoas), experiencia, restricoes })
+      .eq('id', id)
+      .select();
+
+    if (error) {
+      console.error('Erro ao atualizar agendamento:', error);
+      return res.status(500).json({ message: 'Não foi possível atualizar o agendamento.' });
+    }
+
+    if (!updated || updated.length === 0) {
+      return res.status(404).json({ message: 'Agendamento não encontrado.' });
+    }
+
+    res.json(updated[0]);
+  } catch (err) {
+    console.error('Erro ao atualizar agendamento:', err);
+    res.status(500).json({ message: 'Erro interno ao atualizar agendamento.' });
+  }
+});
+
+router.delete('/bookings/:id', auth.requireAdmin, async (req, res) => {
+  const id = req.params.id;
+  try {
+    const { error } = await supabase
+      .from('agendamentos')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      console.error('Erro ao excluir agendamento:', error);
+      return res.status(500).json({ message: 'Não foi possível excluir o agendamento.' });
+    }
+
+    res.json({ message: 'Agendamento excluído com sucesso.' });
+  } catch (err) {
+    console.error('Erro ao excluir agendamento:', err);
+    res.status(500).json({ message: 'Erro interno ao excluir agendamento.' });
+  }
+});
+
+router.get('/bookings/:id/messages', auth.requireAdmin, async (req, res) => {
+  const id = req.params.id;
+  try {
+    const { data, error } = await supabase
+      .from('mensagens_agendamento')
+      .select('*')
+      .eq('agendamento_id', id)
+      .order('criado_em', { ascending: true });
+
+    if (error) {
+      console.error('Erro ao buscar mensagens:', error);
+      return res.status(500).json({ message: 'Não foi possível carregar as mensagens.' });
+    }
+
+    res.json(data || []);
+  } catch (err) {
+    console.error('Erro ao buscar mensagens:', err);
+    res.status(500).json({ message: 'Erro interno ao carregar mensagens.' });
+  }
+});
+
+router.post('/bookings/:id/messages', auth.requireAdmin, async (req, res) => {
+  const id = req.params.id;
+  const { mensagem } = req.body || {};
+
+  if (!mensagem || !String(mensagem).trim()) {
+    return res.status(400).json({ message: 'A mensagem não pode estar vazia.' });
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('mensagens_agendamento')
+      .insert([
+        {
+          agendamento_id: id,
+          remetente: 'admin',
+          mensagem: String(mensagem).trim()
+        }
+      ])
+      .select();
+
+    if (error) {
+      console.error('Erro ao enviar mensagem:', error);
+      return res.status(500).json({ message: 'Não foi possível enviar a mensagem.' });
+    }
+
+    res.status(201).json(data[0]);
+  } catch (err) {
+    console.error('Erro ao enviar mensagem:', err);
+    res.status(500).json({ message: 'Erro interno ao enviar mensagem.' });
+  }
+});
+
 // ===== Cards editáveis (Gastronomia, Oficinas, Entidades) =====
 
 function texto(v, max) {
   return String(v == null ? '' : v).trim().slice(0, max);
 }
 
-// Valida e limpa os campos de um card. Devolve { erro } ou { dados }.
 function limparCard(body) {
   const b = body || {};
   const titulo = texto(b.titulo, 120);
@@ -190,8 +295,6 @@ router.post('/upload', auth.requireAdmin, async (req, res) => {
   }
 });
 
-// Primeira edição de uma categoria: grava os cards padrão do site no banco
-// para que o gestor possa editá-los. Só funciona se a categoria ainda estiver vazia.
 router.post('/cards/seed', auth.requireAdmin, async (req, res) => {
   const { categoria, itens } = req.body || {};
   if (!cards.CATEGORIAS.includes(categoria) || !Array.isArray(itens)) {
