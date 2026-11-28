@@ -8,6 +8,7 @@ const inicio = require('../data/inicio');
 const supabase = require('../data/supabase');
 
 // Limite simples de tentativas de login por IP (em memória).
+// Em ambiente serverless é um freio parcial: cada instância tem seu próprio contador.
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 const attempts = new Map();
@@ -79,109 +80,143 @@ router.get('/bookings', auth.requireAdmin, async (req, res) => {
   }
 });
 
-// ===== Gestão de Agendamentos (Editar, Excluir e Chat) =====
+// ===== Gestão de agendamentos (editar, excluir e conversar) =====
+// Trabalham na tabela "bookings" (a mesma que a lista do painel usa) e na
+// tabela "mensagens_agendamento", sempre pelo módulo ../data/supabase.
+
+function lerIdAgendamento(req, res) {
+  const bruto = String(req.params.id || '');
+  if (!/^\d{1,15}$/.test(bruto)) {
+    res.status(400).json({ message: 'Agendamento inválido.' });
+    return null;
+  }
+  return Number(bruto);
+}
+
+function exigirSupabase(res) {
+  if (supabase.enabled()) return true;
+  res.status(503).json({
+    message: 'Editar, excluir e conversar sobre agendamentos exige o Supabase configurado.',
+  });
+  return false;
+}
+
+function dataValida(valor) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const d = new Date(`${valor}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === valor;
+}
 
 router.put('/bookings/:id', auth.requireAdmin, async (req, res) => {
-  const id = req.params.id;
-  const { nome, contato, data, pessoas, experiencia, restricoes } = req.body || {};
+  const id = lerIdAgendamento(req, res);
+  if (id === null || !exigirSupabase(res)) return;
 
-  if (!nome || !contato || !data || !pessoas || !experiencia) {
-    return res.status(400).json({ message: 'Preencha todos os campos obrigatórios.' });
+  const b = req.body || {};
+  const nome = texto(b.nome, 120);
+  const contato = texto(b.contato, 120);
+  const data = texto(b.data, 10);
+  const pessoas = Number(b.pessoas);
+  const experiencia = texto(b.experiencia, 80);
+  const restricoes = texto(b.restricoes, 500);
+
+  if (!nome || !contato || !experiencia) {
+    return res.status(400).json({ message: 'Preencha nome, contato e experiência.' });
+  }
+  if (!dataValida(data)) {
+    return res.status(400).json({ message: 'Data inválida.' });
+  }
+  if (!Number.isInteger(pessoas) || pessoas < 1 || pessoas > 100) {
+    return res.status(400).json({ message: 'Número de pessoas deve ser de 1 a 100.' });
   }
 
   try {
-    const { data: updated, error } = await supabase
-      .from('agendamentos')
-      .update({ nome, contato, data, pessoas: Number(pessoas), experiencia, restricoes })
-      .eq('id', id)
-      .select();
-
-    if (error) {
-      console.error('Erro ao atualizar agendamento:', error);
-      return res.status(500).json({ message: 'Não foi possível atualizar o agendamento.' });
-    }
-
-    if (!updated || updated.length === 0) {
+    const rows = await supabase.request(`bookings?id=eq.${id}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        nome,
+        contato,
+        data_desejada: data,
+        pessoas,
+        experiencia,
+        restricoes,
+      }),
+    });
+    if (!rows || rows.length === 0) {
       return res.status(404).json({ message: 'Agendamento não encontrado.' });
     }
-
-    res.json(updated[0]);
+    const r = rows[0];
+    res.json({
+      id: r.id,
+      dataRegistro: r.created_at,
+      nome: r.nome,
+      contato: r.contato,
+      data: r.data_desejada,
+      pessoas: r.pessoas,
+      experiencia: r.experiencia,
+      restricoes: r.restricoes,
+    });
   } catch (err) {
-    console.error('Erro ao atualizar agendamento:', err);
-    res.status(500).json({ message: 'Erro interno ao atualizar agendamento.' });
+    falha(res, err, 'Não foi possível atualizar o agendamento.');
   }
 });
 
 router.delete('/bookings/:id', auth.requireAdmin, async (req, res) => {
-  const id = req.params.id;
+  const id = lerIdAgendamento(req, res);
+  if (id === null || !exigirSupabase(res)) return;
   try {
-    const { error } = await supabase
-      .from('agendamentos')
-      .delete()
-      .eq('id', id);
-
-    if (error) {
-      console.error('Erro ao excluir agendamento:', error);
-      return res.status(500).json({ message: 'Não foi possível excluir o agendamento.' });
+    // As mensagens do agendamento são apagadas junto (on delete cascade).
+    const rows = await supabase.request(`bookings?id=eq.${id}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=representation' },
+    });
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ message: 'Agendamento não encontrado.' });
     }
-
     res.json({ message: 'Agendamento excluído com sucesso.' });
   } catch (err) {
-    console.error('Erro ao excluir agendamento:', err);
-    res.status(500).json({ message: 'Erro interno ao excluir agendamento.' });
+    falha(res, err, 'Não foi possível excluir o agendamento.');
   }
 });
 
 router.get('/bookings/:id/messages', auth.requireAdmin, async (req, res) => {
-  const id = req.params.id;
+  const id = lerIdAgendamento(req, res);
+  if (id === null || !exigirSupabase(res)) return;
   try {
-    const { data, error } = await supabase
-      .from('mensagens_agendamento')
-      .select('*')
-      .eq('agendamento_id', id)
-      .order('criado_em', { ascending: true });
-
-    if (error) {
-      console.error('Erro ao buscar mensagens:', error);
-      return res.status(500).json({ message: 'Não foi possível carregar as mensagens.' });
-    }
-
-    res.json(data || []);
+    const rows = await supabase.request(
+      `mensagens_agendamento?agendamento_id=eq.${id}&select=*&order=criado_em.asc&limit=500`
+    );
+    res.json(rows || []);
   } catch (err) {
-    console.error('Erro ao buscar mensagens:', err);
-    res.status(500).json({ message: 'Erro interno ao carregar mensagens.' });
+    falha(res, err, 'Não foi possível carregar as mensagens.');
   }
 });
 
 router.post('/bookings/:id/messages', auth.requireAdmin, async (req, res) => {
-  const id = req.params.id;
-  const { mensagem } = req.body || {};
+  const id = lerIdAgendamento(req, res);
+  if (id === null || !exigirSupabase(res)) return;
 
-  if (!mensagem || !String(mensagem).trim()) {
+  const mensagem = texto((req.body || {}).mensagem, 1001);
+  if (!mensagem) {
     return res.status(400).json({ message: 'A mensagem não pode estar vazia.' });
+  }
+  if (mensagem.length > 1000) {
+    return res.status(400).json({ message: 'A mensagem pode ter no máximo 1000 caracteres.' });
   }
 
   try {
-    const { data, error } = await supabase
-      .from('mensagens_agendamento')
-      .insert([
-        {
-          agendamento_id: id,
-          remetente: 'admin',
-          mensagem: String(mensagem).trim()
-        }
-      ])
-      .select();
-
-    if (error) {
-      console.error('Erro ao enviar mensagem:', error);
-      return res.status(500).json({ message: 'Não foi possível enviar a mensagem.' });
-    }
-
-    res.status(201).json(data[0]);
+    const rows = await supabase.request('mensagens_agendamento', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ agendamento_id: id, remetente: 'admin', mensagem }),
+    });
+    res.status(201).json(rows[0]);
   } catch (err) {
-    console.error('Erro ao enviar mensagem:', err);
-    res.status(500).json({ message: 'Erro interno ao enviar mensagem.' });
+    // 23503 = o agendamento não existe (chave estrangeira)
+    if (err.code === '23503') {
+      return res.status(404).json({ message: 'Agendamento não encontrado.' });
+    }
+    falha(res, err, 'Não foi possível enviar a mensagem.');
   }
 });
 
@@ -191,6 +226,7 @@ function texto(v, max) {
   return String(v == null ? '' : v).trim().slice(0, max);
 }
 
+// Valida e limpa os campos de um card. Devolve { erro } ou { dados }.
 function limparCard(body) {
   const b = body || {};
   const titulo = texto(b.titulo, 120);
@@ -202,7 +238,11 @@ function limparCard(body) {
   for (const u of imagens) {
     const url = texto(u, 500);
     if (!url) continue;
-    if (!/^https?:\/\/[^\s"'<>]+$/i.test(url)) {
+    // Aceita links http(s) e as fotos do próprio site (ex.: ./img/aldeia-praca.jpg),
+    // que fazem parte dos cards padrão e precisam ser copiados na primeira edição.
+    const externa = /^https?:\/\/[^\s"'<>]+$/i.test(url);
+    const doSite = /^(\.\/|\/)(?!\/)[A-Za-z0-9_\-./]+$/.test(url) && !url.includes('..');
+    if (!externa && !doSite) {
       return { erro: 'Link de imagem inválido (use um endereço http ou https).' };
     }
     urls.push(url);
@@ -295,6 +335,8 @@ router.post('/upload', auth.requireAdmin, async (req, res) => {
   }
 });
 
+// Primeira edição de uma categoria: grava os cards padrão do site no banco
+// para que o gestor possa editá-los. Só funciona se a categoria ainda estiver vazia.
 router.post('/cards/seed', auth.requireAdmin, async (req, res) => {
   const { categoria, itens } = req.body || {};
   if (!cards.CATEGORIAS.includes(categoria) || !Array.isArray(itens)) {
