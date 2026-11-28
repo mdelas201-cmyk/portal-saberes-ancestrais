@@ -296,7 +296,9 @@
         container.textContent = 'Carregando mensagens...';
         const res = await fetch(`/api/admin/bookings/${id}/messages`);
         if (!res.ok) {
-          container.textContent = 'Erro ao carregar mensagens.';
+          let det = '';
+          try { det = (await res.json()).detalhe || ''; } catch (e) {}
+          container.textContent = 'Erro ao carregar mensagens.' + (det ? ' Motivo: ' + det : '');
           return;
         }
         const msgs = await res.json();
