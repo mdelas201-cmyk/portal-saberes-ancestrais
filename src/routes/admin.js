@@ -272,7 +272,8 @@ function limparCard(body) {
 
 function falha(res, err, msg) {
   console.error(msg, err);
-  res.status(500).json({ message: msg });
+  // Rota só de gestor: mostra o motivo real para facilitar o diagnóstico.
+  res.status(500).json({ message: msg, detalhe: String((err && err.message) || err).slice(0, 300) });
 }
 
 router.post('/media/sign', auth.requireAdmin, async (req, res) => {
