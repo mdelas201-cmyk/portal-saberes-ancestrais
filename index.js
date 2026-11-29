@@ -9,6 +9,15 @@ const chatRoutes = require('./src/routes/chat');
 
 const app = express();
 
+// Diagnóstico: se algum arquivo de rotas não exportar um router, mostra qual no log
+// (em vez de derrubar o site inteiro sem explicação).
+function rotaValida(nome, mod) {
+  if (typeof mod === 'function') return mod;
+  console.error(`[ROTA INVÁLIDA] ${nome} exportou ${typeof mod}:`, Object.keys(mod || {}));
+  return (req, res) =>
+    res.status(500).json({ message: `Arquivo de rotas inválido: ${nome}` });
+}
+
 // Necessário atrás do proxy da Vercel (IP real do visitante e cookie Secure)
 app.set('trust proxy', 1);
 
@@ -21,10 +30,10 @@ app.use((req, res, next) =>
 app.use(express.static(path.join(__dirname, 'public')));
 
 // As rotas mais específicas vêm antes de /api
-app.use('/api/admin', adminRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/comentarios', chatRoutes);
-app.use('/api', apiRoutes);
+app.use('/api/admin', rotaValida('adminRoutes', adminRoutes));
+app.use('/api/auth', rotaValida('authRoutes', authRoutes));
+app.use('/api/comentarios', rotaValida('chatRoutes', chatRoutes));
+app.use('/api', rotaValida('apiRoutes', apiRoutes));
 
 // Rotas /api inexistentes respondem em JSON (e não com uma página HTML)
 app.use('/api', (req, res) => {
