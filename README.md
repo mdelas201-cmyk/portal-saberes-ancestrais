@@ -1,6 +1,6 @@
 # Portal Saberes Ancestrais Macuxi
 
-Portal de turismo de base comunitária da **Comunidade Indígena Raposa I** (povo Macuxi, Normandia, Roraima). Apresenta a história do território, gastronomia, oficinas e entidades da cosmologia Macuxi, com galeria de fotos, pré-agendamento de visitas, contas de turistas, chat da comunidade e área do gestor.
+Portal de turismo de base comunitária da **Comunidade Indígena Raposa I** (povo Macuxi, Normandia, Roraima). Apresenta a história do território, gastronomia e entidades da cosmologia Macuxi, com galeria de fotos, ligação com o site Raposa I (experiências e reservas), contas de turistas, chat da comunidade e área do gestor.
 
 ## Tecnologias
 
@@ -40,9 +40,9 @@ Gere um `SESSION_SECRET` com: `node -e "console.log(require('crypto').randomByte
 ## Funcionalidades
 
 - **Visitantes** navegam pelas abas, veem as fotos e leem o chat.
-- **Agendar:** formulário de pré-agendamento, gravado no banco.
+- **Agendar:** aba com duas partes — *Agendar Experiência* (pedido de visita, que devolve um número) e *Chat do agendamento* (o visitante vê a lista dos pedidos feitos neste aparelho e conversa com a comunidade; exige o Supabase). O gestor responde em `/admin.html`.
 - **Turistas** criam conta (usuário, e-mail e senha de 8+ caracteres) e escrevem no chat. Podem excluir as próprias mensagens. As senhas são guardadas com hash (scrypt), nunca em texto.
-- **Gestor** entra pelo botão **Login** com `ADMIN_USER`/`ADMIN_PASSWORD`: escreve no chat como "Gestor", exclui qualquer mensagem e acessa `/admin.html`, com a lista de agendamentos. A página `/login.html` também continua funcionando como entrada direta do painel.
+- **Gestor** entra pelo botão **Login** com `ADMIN_USER`/`ADMIN_PASSWORD`: escreve no chat como "Gestor", exclui qualquer mensagem e acessa `/admin.html` (agendamentos antigos). O painel também tem um atalho para a gestão de visitas do Raposa I (`RAPOSA_URL/gestao`). A página `/login.html` também continua funcionando como entrada direta do painel.
 
 ## Estrutura
 
