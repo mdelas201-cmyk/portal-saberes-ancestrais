@@ -44,8 +44,8 @@
       </div>
     </header>
 
-    <main class="max-w-6xl mx-auto px-4 py-8">
-      <div class="flex items-center justify-between mb-4">
+    <main class="max-w-7xl mx-auto px-4 py-6">
+      <div class="flex items-center justify-between mb-3">
         <h2 class="text-2xl font-bold">
           Agendamentos <span id="total" class="text-stone-400 text-base"></span>
         </h2>
@@ -57,26 +57,34 @@
         </button>
       </div>
 
-      <p id="status" class="text-stone-300 text-sm mb-4"></p>
+      <p id="status" class="text-stone-300 text-sm mb-3"></p>
 
-      <div
-        class="overflow-x-auto bg-[#263831] border border-[#354f43] rounded-xl"
-      >
-        <table class="w-full text-sm text-left">
-          <thead class="text-stone-300 border-b border-[#354f43]">
-            <tr>
-              <th class="px-4 py-3">Recebido em</th>
-              <th class="px-4 py-3">Nome</th>
-              <th class="px-4 py-3">Contato</th>
-              <th class="px-4 py-3">Data desejada</th>
-              <th class="px-4 py-3">Pessoas</th>
-              <th class="px-4 py-3">Experiência</th>
-              <th class="px-4 py-3">Restrições</th>
-              <th class="px-4 py-3 text-right">Ações</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start">
+        <!-- Lista de agendamentos -->
+        <section
+          id="rows"
+          class="space-y-3 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:pr-1"
+          aria-label="Lista de agendamentos"
+        ></section>
+
+        <!-- Chat do agendamento selecionado -->
+        <section
+          class="bg-[#263831] border border-[#354f43] rounded-xl flex flex-col h-[70vh] lg:h-[calc(100vh-11rem)] lg:sticky lg:top-4"
+          aria-label="Chat do agendamento"
+        >
+          <div class="p-4 border-b border-[#354f43] bg-[#1c2923] rounded-t-xl">
+            <h3 class="font-bold text-brand-ochre" id="chat-modal-title">Chat do agendamento</h3>
+            <p class="text-xs text-stone-400" id="chat-modal-subtitle">Selecione um agendamento na lista.</p>
+          </div>
+          <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3 flex flex-col">
+            <p class="text-stone-400 text-center text-sm my-auto">Clique em um agendamento para ver e responder a conversa.</p>
+          </div>
+          <form id="chat-form" class="p-4 border-t border-[#354f43] flex gap-2 bg-[#1c2923] rounded-b-xl">
+            <input type="hidden" id="chat-booking-id" />
+            <input type="text" id="chat-input" maxlength="1000" placeholder="Digite sua resposta..." disabled required class="flex-1 bg-[#263831] border border-[#354f43] rounded-lg px-3 py-2 text-stone-100 text-sm focus:outline-none focus:border-brand-ochre disabled:opacity-50" />
+            <button id="chat-send" type="submit" disabled class="bg-brand-ochre hover:bg-brand-clay text-white px-4 py-2 rounded-lg text-sm transition disabled:opacity-50">Enviar</button>
+          </form>
+        </section>
       </div>
     </main>
 
@@ -120,32 +128,13 @@
       </div>
     </div>
 
-    <!-- Modal / Aba de Chat e Dúvidas -->
-    <div id="chat-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-      <div class="bg-[#263831] border border-[#354f43] rounded-xl max-w-xl w-full h-[600px] flex flex-col text-stone-100 shadow-2xl">
-        <div class="p-4 border-b border-[#354f43] flex items-center justify-between bg-[#1c2923] rounded-t-xl">
-          <div>
-            <h3 class="font-bold text-brand-ochre" id="chat-modal-title">Dúvidas do Agendamento</h3>
-            <p class="text-xs text-stone-400" id="chat-modal-subtitle"></p>
-          </div>
-          <button id="chat-close" class="text-stone-400 hover:text-stone-100 text-lg font-bold px-2">✕</button>
-        </div>
-        <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3 flex flex-col">
-          <!-- Mensagens carregadas dinamicamente -->
-        </div>
-        <form id="chat-form" class="p-4 border-t border-[#354f43] flex gap-2 bg-[#1c2923] rounded-b-xl">
-          <input type="hidden" id="chat-booking-id" />
-          <input type="text" id="chat-input" placeholder="Digite sua resposta ou dúvida..." required class="flex-1 bg-[#263831] border border-[#354f43] rounded-lg px-3 py-2 text-stone-100 text-sm focus:outline-none focus:border-brand-ochre" />
-          <button type="submit" class="bg-brand-ochre hover:bg-brand-clay text-white px-4 py-2 rounded-lg text-sm transition">Enviar</button>
-        </form>
-      </div>
-    </div>
-
     <script>
       const rows = document.getElementById('rows');
       const statusEl = document.getElementById('status');
       const totalEl = document.getElementById('total');
       let currentBookings = [];
+      let selectedId = null;
+      let chatTimer = null;
 
       function formatDateTime(iso) {
         const d = new Date(iso);
@@ -157,50 +146,61 @@
         return y && m && d ? `${d}/${m}/${y}` : value || '';
       }
 
-      function addRow(booking) {
-        const tr = document.createElement('tr');
-        tr.className = 'border-b border-[#354f43] last:border-0 align-top';
+      function el(tag, className, text) {
+        const e = document.createElement(tag);
+        if (className) e.className = className;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      }
 
-        [
-          formatDateTime(booking.dataRegistro),
-          booking.nome,
-          booking.contato,
-          formatDate(booking.data),
-          booking.pessoas,
-          booking.experiencia,
-          booking.restricoes,
-        ].forEach((value) => {
-          const td = document.createElement('td');
-          td.className = 'px-4 py-3';
-          td.textContent = value ?? '';
-          tr.appendChild(td);
+      function renderRows() {
+        rows.textContent = '';
+        currentBookings.forEach((booking) => {
+          const ativo = String(booking.id) === String(selectedId);
+          const card = el(
+            'article',
+            'rounded-xl border p-4 cursor-pointer transition ' +
+              (ativo
+                ? 'bg-[#2e4238] border-brand-ochre'
+                : 'bg-[#263831] border-[#354f43] hover:border-[#5b7d6c]')
+          );
+          card.tabIndex = 0;
+          card.setAttribute('role', 'button');
+          card.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+          card.onclick = () => selecionar(booking);
+          card.onkeydown = (e) => {
+            if (e.target === card && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              selecionar(booking);
+            }
+          };
+
+          const topo = el('div', 'flex items-start justify-between gap-2');
+          const nome = el('div', 'font-bold text-stone-100', `#${booking.id} · ${booking.nome || ''}`);
+          const recebido = el('div', 'text-[11px] text-stone-400 whitespace-nowrap', formatDateTime(booking.dataRegistro));
+          topo.append(nome, recebido);
+
+          const linha1 = el('div', 'text-sm text-brand-ochre mt-1',
+            [booking.experiencia, formatDate(booking.data), `${booking.pessoas} pessoa(s)`].filter(Boolean).join(' · '));
+          const contato = el('div', 'text-sm text-stone-300', booking.contato || '');
+          card.append(topo, linha1, contato);
+
+          if (booking.restricoes) {
+            card.append(el('div', 'text-xs text-stone-400 mt-1', 'Obs.: ' + booking.restricoes));
+          }
+
+          const acoes = el('div', 'flex gap-2 mt-3');
+          const btnEditar = el('button', 'bg-stone-700 hover:bg-stone-600 text-stone-200 px-2.5 py-1 rounded text-xs transition', 'Editar');
+          btnEditar.type = 'button';
+          btnEditar.onclick = (e) => { e.stopPropagation(); abrirEdicao(booking); };
+          const btnExcluir = el('button', 'bg-brand-clay/80 hover:bg-brand-clay text-white px-2.5 py-1 rounded text-xs transition', 'Excluir');
+          btnExcluir.type = 'button';
+          btnExcluir.onclick = (e) => { e.stopPropagation(); excluirAgendamento(booking.id); };
+          acoes.append(btnEditar, btnExcluir);
+          card.append(acoes);
+
+          rows.appendChild(card);
         });
-
-        // Coluna de Ações
-        const tdAcoes = document.createElement('td');
-        tdAcoes.className = 'px-4 py-3 text-right space-x-2 whitespace-nowrap';
-
-        const btnChat = document.createElement('button');
-        btnChat.className = 'bg-[#354f43] hover:bg-[#47685a] text-brand-ochre px-2.5 py-1 rounded text-xs transition';
-        btnChat.textContent = 'Chat';
-        btnChat.onclick = () => abrirChat(booking.id, booking.nome);
-
-        const btnEditar = document.createElement('button');
-        btnEditar.className = 'bg-stone-700 hover:bg-stone-600 text-stone-200 px-2.5 py-1 rounded text-xs transition';
-        btnEditar.textContent = 'Editar';
-        btnEditar.onclick = () => abrirEdicao(booking);
-
-        const btnExcluir = document.createElement('button');
-        btnExcluir.className = 'bg-brand-clay/80 hover:bg-brand-clay text-white px-2.5 py-1 rounded text-xs transition';
-        btnExcluir.textContent = 'Excluir';
-        btnExcluir.onclick = () => excluirAgendamento(booking.id);
-
-        tdAcoes.appendChild(btnChat);
-        tdAcoes.appendChild(btnEditar);
-        tdAcoes.appendChild(btnExcluir);
-        tr.appendChild(tdAcoes);
-
-        rows.appendChild(tr);
       }
 
       async function load() {
@@ -210,17 +210,25 @@
           window.location.replace('/login.html');
           return;
         }
-        rows.textContent = '';
         if (!res.ok) {
+          rows.textContent = '';
           statusEl.textContent = 'Não foi possível carregar os agendamentos.';
           return;
         }
         currentBookings = await res.json();
-        currentBookings.forEach(addRow);
         totalEl.textContent = `(${currentBookings.length})`;
-        statusEl.textContent = currentBookings.length
-          ? ''
-          : 'Nenhum agendamento recebido ainda.';
+        statusEl.textContent = currentBookings.length ? '' : 'Nenhum agendamento recebido ainda.';
+
+        const aindaExiste = currentBookings.find((b) => String(b.id) === String(selectedId));
+        if (aindaExiste) {
+          renderRows();
+          atualizarCabecalhoChat(aindaExiste);
+        } else if (currentBookings.length) {
+          selecionar(currentBookings[0]);
+        } else {
+          limparChat();
+          renderRows();
+        }
       }
 
       // --- Edição ---
@@ -281,64 +289,90 @@
         }
       }
 
-      // --- Chat / Dúvidas ---
-      async function abrirChat(id, nome) {
-        document.getElementById('chat-booking-id').value = id;
-        document.getElementById('chat-modal-title').textContent = `Dúvidas do Agendamento`;
-        document.getElementById('chat-modal-subtitle').textContent = `Cliente: ${nome}`;
-        document.getElementById('chat-modal').classList.remove('hidden');
-        document.getElementById('chat-modal').classList.add('flex');
-        await carregarMensagens(id);
+      // --- Chat ao lado da lista ---
+      function atualizarCabecalhoChat(b) {
+        document.getElementById('chat-modal-title').textContent = `Chat do agendamento #${b.id}`;
+        document.getElementById('chat-modal-subtitle').textContent =
+          `Cliente: ${b.nome} · ${b.contato}`;
       }
 
-      async function carregarMensagens(id) {
+      function limparChat() {
+        selectedId = null;
+        pararAtualizacaoChat();
+        document.getElementById('chat-booking-id').value = '';
+        document.getElementById('chat-modal-title').textContent = 'Chat do agendamento';
+        document.getElementById('chat-modal-subtitle').textContent = 'Selecione um agendamento na lista.';
+        const c = document.getElementById('chat-messages');
+        c.textContent = '';
+        c.appendChild(el('p', 'text-stone-400 text-center text-sm my-auto', 'Clique em um agendamento para ver e responder a conversa.'));
+        document.getElementById('chat-input').disabled = true;
+        document.getElementById('chat-send').disabled = true;
+      }
+
+      async function selecionar(booking) {
+        selectedId = booking.id;
+        document.getElementById('chat-booking-id').value = booking.id;
+        document.getElementById('chat-input').disabled = false;
+        document.getElementById('chat-send').disabled = false;
+        atualizarCabecalhoChat(booking);
+        renderRows();
+        await carregarMensagens(booking.id, false);
+        iniciarAtualizacaoChat();
+      }
+
+      function iniciarAtualizacaoChat() {
+        pararAtualizacaoChat();
+        chatTimer = setInterval(() => {
+          if (!document.hidden && selectedId !== null) carregarMensagens(selectedId, true);
+        }, 10000);
+      }
+
+      function pararAtualizacaoChat() {
+        if (chatTimer) clearInterval(chatTimer);
+        chatTimer = null;
+      }
+
+      async function carregarMensagens(id, silencioso) {
         const container = document.getElementById('chat-messages');
-        container.textContent = 'Carregando mensagens...';
+        if (!silencioso) container.textContent = 'Carregando mensagens...';
         const res = await fetch(`/api/admin/bookings/${id}/messages`);
+        if (String(id) !== String(selectedId)) return; // o gestor já escolheu outro
         if (!res.ok) {
+          if (silencioso) return;
           let det = '';
           try { det = (await res.json()).detalhe || ''; } catch (e) {}
           container.textContent = 'Erro ao carregar mensagens.' + (det ? ' Motivo: ' + det : '');
           return;
         }
         const msgs = await res.json();
+        const noFim = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
         container.textContent = '';
         if (msgs.length === 0) {
-          container.innerHTML = '<p class="text-stone-400 text-center text-sm my-auto">Nenhuma mensagem nesta conversa ainda.</p>';
+          container.appendChild(el('p', 'text-stone-400 text-center text-sm my-auto', 'Nenhuma mensagem nesta conversa ainda.'));
           return;
         }
         msgs.forEach((m) => {
-          const div = document.createElement('div');
           const isAdmin = m.remetente === 'admin';
-          div.className = `max-w-[80%] p-3 rounded-lg text-sm ${
-            isAdmin ? 'ml-auto bg-brand-ochre text-white' : 'mr-auto bg-[#2e4238] text-stone-100 border border-[#3f5c4f]'
-          }`;
-          
-          const header = document.createElement('div');
-          header.className = 'text-[10px] opacity-75 mb-1';
-          header.textContent = `${isAdmin ? 'Administrador' : 'Usuário'} • ${formatDateTime(m.criado_em)}`;
-          
-          const text = document.createElement('div');
-          text.textContent = m.mensagem;
-
-          div.appendChild(header);
+          const div = el(
+            'div',
+            `max-w-[80%] p-3 rounded-lg text-sm ${
+              isAdmin ? 'ml-auto bg-brand-ochre text-white' : 'mr-auto bg-[#2e4238] text-stone-100 border border-[#3f5c4f]'
+            }`
+          );
+          div.appendChild(el('div', 'text-[10px] opacity-75 mb-1', `${isAdmin ? 'Administrador' : 'Visitante'} • ${formatDateTime(m.criado_em)}`));
+          const text = el('div', 'whitespace-pre-wrap', m.mensagem);
           div.appendChild(text);
           container.appendChild(div);
         });
-        container.scrollTop = container.scrollHeight;
+        if (noFim || !silencioso) container.scrollTop = container.scrollHeight;
       }
-
-      document.getElementById('chat-close').addEventListener('click', () => {
-        document.getElementById('chat-modal').classList.remove('flex');
-        document.getElementById('chat-modal').classList.add('hidden');
-      });
 
       document.getElementById('chat-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const id = document.getElementById('chat-booking-id').value;
         const input = document.getElementById('chat-input');
         const mensagem = input.value.trim();
-        if (!mensagem) return;
+        if (!id || !mensagem) return;
 
         const res = await fetch(`/api/admin/bookings/${id}/messages`, {
           method: 'POST',
@@ -348,9 +382,10 @@
 
         if (res.ok) {
           input.value = '';
-          carregarMensagens(id);
+          carregarMensagens(id, false);
         } else {
-          const err = await res.json();
+          let err = {};
+          try { err = await res.json(); } catch (x) {}
           alert(err.message || 'Erro ao enviar mensagem.');
         }
       });
