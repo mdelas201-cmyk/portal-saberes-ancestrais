@@ -83,7 +83,6 @@
         <nav class="nav" aria-label="Principal">
           <button onclick="openTab('inicio')" id="btn-inicio" class="tab-btn is-active" aria-current="page">Início</button>
           <button onclick="openTab('gastronomia')" id="btn-gastronomia" class="tab-btn">Gastronomia</button>
-          <a href="#" id="link-raposa" onclick="abrirRaposa(event)" class="tab-btn">Experiências ↗</a>
           <button onclick="openTab('agendar')" id="btn-agendar" class="tab-btn">Agendar</button>
           <button onclick="openTab('entidades')" id="btn-entidades" class="tab-btn">Entidades Lendárias</button>
           <a href="#" id="btn-login" class="nav__login">Login</a>
@@ -99,7 +98,6 @@
       <div id="mobile-menu" class="mobile-menu hidden">
         <button type="button" onclick="openTab('inicio'); toggleMobileMenu();" class="mobile-menu__link">Início</button>
         <button type="button" onclick="openTab('gastronomia'); toggleMobileMenu();" class="mobile-menu__link">Gastronomia</button>
-        <a href="#" id="link-raposa-mobile" onclick="abrirRaposa(event); toggleMobileMenu();" class="mobile-menu__link">Experiências ↗</a>
         <button type="button" onclick="openTab('agendar'); toggleMobileMenu();" class="mobile-menu__link">Agendar</button>
         <button type="button" onclick="openTab('entidades'); toggleMobileMenu();" class="mobile-menu__link">Entidades Lendárias</button>
         <button type="button" id="btn-login-mobile" class="mobile-menu__login">Login</button>
@@ -157,15 +155,10 @@
 
           <div class="mt-4 flex flex-wrap items-center gap-4">
             <a
-              href="#"
-              id="link-raposa-gestao"
-              onclick="abrirRaposa(event)"
+              href="/admin.html"
               class="inline-block rounded-lg bg-brand-clay hover:bg-brand-ochre px-4 py-2 text-sm font-semibold text-white transition"
             >
-              Abrir gestão de visitas (Raposa I) →
-            </a>
-            <a href="/admin.html" class="text-sm text-amber-300 underline underline-offset-4">
-              Agendamentos antigos
+              Gerenciar agendamentos e chats →
             </a>
           </div>
 
@@ -177,9 +170,9 @@
               </p>
             </div>
             <div class="rounded-lg border border-white/10 bg-white/5 p-4">
-              <h3 class="font-semibold text-white">Experiências</h3>
+              <h3 class="font-semibold text-white">Agendamentos</h3>
               <p class="mt-1 text-sm text-neutral-300">
-                Visitas, horários e guias são geridos no site Raposa I.
+                Pedidos de visita e conversas com os visitantes ficam no painel de agendamentos.
               </p>
             </div>
             <div class="rounded-lg border border-white/10 bg-white/5 p-4">
@@ -281,14 +274,14 @@
                   <span class="portal__link">Ver gastronomia</span>
                 </span>
               </a>
-              <a class="portal reveal" href="#" id="link-raposa-portal" onclick="abrirRaposa(event)" style="--d:120ms;
+              <a class="portal reveal" href="#agendar" onclick="openTab('agendar'); return false;" style="--d:120ms;
                  --foto:url('../img/aldeia-casas.jpg'); --pos:10% 100%">
                 <span class="portal__img" aria-hidden="true"></span>
                 <span class="portal__body">
                   <svg class="portal__icon icon" aria-hidden="true"><use href="#i-pot" /></svg>
-                  <span class="portal__title">Experiências</span>
-                  <span class="portal__text">Vivências, trilhas e visitas conduzidas pela comunidade.</span>
-                  <span class="portal__link">Ver experiências ↗</span>
+                  <span class="portal__title">Agendar</span>
+                  <span class="portal__text">Peça sua visita à comunidade e acompanhe a conversa sobre o agendamento.</span>
+                  <span class="portal__link">Agendar experiência</span>
                 </span>
               </a>
               <a class="portal reveal" href="#entidades" onclick="openTab('entidades'); return false;" data-cat="entidades" style="--d:240ms;
@@ -414,8 +407,8 @@
           <div class="shell visita__inner">
             <div class="reveal">
               <h2 class="display">Planeje sua visita</h2>
-              <p class="visita__text">Escolha suas vivências e envie o pedido de visita no site da Raposa I. A comunidade entrará em contato para combinar datas e detalhes.</p>
-              <a href="#" id="link-raposa-visita" class="btn btn--gold" onclick="abrirRaposa(event)">Ver experiências e pedir visita ↗</a>
+              <p class="visita__text">Escolha sua experiência e envie o pedido de visita por aqui. A comunidade entrará em contato para combinar datas e detalhes.</p>
+              <button type="button" class="btn btn--gold" onclick="openTab('agendar')">Agendar experiência</button>
             </div>
             <aside class="seal reveal" style="--d:140ms" aria-label="Sobre o turismo de base comunitária">
               <h3>Turismo de base comunitária</h3>
@@ -458,16 +451,6 @@
         </div>
         <div class="shell page-body">
           <div id="entities-grid" class="card-grid"></div>
-        </div>
-      </section>
-
-      <!-- EXPERIÊNCIAS: só aparece se o endereço do Raposa I ainda não foi configurado -->
-      <section id="tab-experiencias" class="tab-content hidden">
-        <div class="page-hero" style="--img:url('../img/aldeia-casas.jpg')">
-          <div class="shell">
-            <h2 class="display">Experiências</h2>
-            <p class="lede">Em breve você poderá conhecer as vivências da Raposa I e pedir sua visita por aqui.</p>
-          </div>
         </div>
       </section>
 
@@ -858,7 +841,7 @@
             <ul class="footer__links">
               <li><button type="button" onclick="openTab('inicio')">Início</button></li>
               <li><button type="button" onclick="openTab('gastronomia')">Gastronomia</button></li>
-              <li><a href="#" id="link-raposa-rodape" onclick="abrirRaposa(event)">Experiências ↗</a></li>
+              <li><button type="button" onclick="openTab('agendar')">Agendar</button></li>
               <li><button type="button" onclick="openTab('entidades')">Entidades Lendárias</button></li>
             </ul>
           </nav>
@@ -2624,44 +2607,6 @@
             }
           }
         });
-
-      // --- LIGAÇÃO COM O SITE RAPOSA I (experiências e reservas) ---
-      // O endereço vem do servidor (variável RAPOSA_URL), assim não fica fixo no código.
-      let raposaUrl = '';
-
-      function atualizarLinksRaposa() {
-        const destino = (caminho) => (raposaUrl ? raposaUrl + caminho : '#');
-        [
-          ['link-raposa', ''],
-          ['link-raposa-mobile', ''],
-          ['link-raposa-rodape', ''],
-          ['link-raposa-portal', ''],
-          ['link-raposa-visita', ''],
-          ['link-raposa-gestao', '/gestao'],
-        ].forEach(([id, caminho]) => {
-          const el = document.getElementById(id);
-          if (el) el.href = destino(caminho);
-        });
-      }
-
-      // Sem endereço configurado, mostra a aba "Em breve" em vez de um link quebrado.
-      function abrirRaposa(ev) {
-        if (raposaUrl) return;
-        ev.preventDefault();
-        openTab('experiencias');
-      }
-      window.abrirRaposa = abrirRaposa;
-
-      (async function carregarConfigRaposa() {
-        try {
-          const res = await fetch(`${API_ORIGIN_URL}/config`);
-          if (res.ok) {
-            const cfg = await res.json();
-            if (/^https?:\/\//i.test(cfg.raposaUrl || '')) raposaUrl = cfg.raposaUrl;
-          }
-        } catch (e) {}
-        atualizarLinksRaposa();
-      })();
 
       atualizarEstadoChat();
     </script>
