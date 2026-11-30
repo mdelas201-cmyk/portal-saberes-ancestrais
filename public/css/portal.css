@@ -531,3 +531,29 @@ main { position: relative; z-index: 2; }
   .hero__video, .macaw { display: none !important; }
   .portal { transform: none !important; }
 }
+
+/* Link "Experiências" (leva ao site Raposa I): mesmos estilos dos botões vizinhos */
+a.tab-btn { text-decoration: none; }
+a.mobile-menu__link { text-decoration: none; }
+.footer__links a { display: inline-block; padding: 0.25rem 0; font: 500 0.97rem var(--sans); color: var(--areia); text-decoration: none;
+  background: linear-gradient(var(--dourado), var(--dourado)) left bottom / 0 1px no-repeat; transition: background-size 0.4s var(--ease), color 0.3s; }
+.footer__links a:hover { color: var(--branco); background-size: 100% 1px; }
+a.btn { text-decoration: none; }
+
+/* chat do agendamento: lista de pedidos + conversa lado a lado */
+.chatag { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.chatag__lista, .chatag__painel { padding: 1.2rem; border-radius: 10px; background: var(--superficie); border: 1px solid var(--linha); }
+.chatag__painel { min-height: 320px; display: grid; gap: 0.9rem; align-content: start; }
+.chatag__painel > div:not(.hidden) { display: grid; gap: 0.9rem; }
+.chatag__h { margin: 0 0 0.8rem; font: 400 1.3rem var(--serif); color: var(--dourado); }
+.chatag__vazio { color: var(--texto-claro); font-size: 0.95rem; line-height: 1.6; }
+.chatag__item { display: grid; gap: 0.15rem; width: 100%; margin-bottom: 0.5rem; padding: 0.7rem 0.85rem; text-align: left; border-radius: 8px; border: 1px solid var(--linha-ouro); background: transparent; color: var(--areia); font: 400 0.85rem var(--sans); cursor: pointer; transition: background 0.3s, border-color 0.3s; }
+.chatag__item strong { color: var(--branco); font-size: 0.95rem; }
+.chatag__item:hover { border-color: var(--dourado); }
+.chatag__item--on { background: rgba(214, 168, 79, 0.14); border-color: var(--dourado); }
+.chatag__add { margin-top: 0.8rem; }
+.chatag__add summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; color: var(--dourado); }
+.chatag__add form { display: grid; gap: 0.5rem; margin-top: 0.8rem; }
+.chatag__add label { font-size: 0.85rem; font-weight: 600; color: var(--areia); }
+.chatag__msgs { display: grid; gap: 0.7rem; max-height: 380px; overflow-y: auto; padding: 0.9rem; border-radius: 8px; background: rgba(32, 41, 31, 0.7); border: 1px solid var(--linha); }
+@media (max-width: 760px) { .chatag { grid-template-columns: 1fr; } }
