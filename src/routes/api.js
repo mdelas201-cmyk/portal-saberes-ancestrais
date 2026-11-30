@@ -31,14 +31,6 @@ router.get('/gastronomia', (req, res) => responder(res, 'gastronomia', gastronom
 
 router.get('/oficinas', (req, res) => responder(res, 'oficinas', oficinas));
 
-// Endereço do site Raposa I (experiências e reservas), definido em RAPOSA_URL.
-router.get('/config', (req, res) => {
-  const bruto = (process.env.RAPOSA_URL || '').trim().replace(/\/+$/, '');
-  const valido = /^https?:\/\/[^\s"'<>]+$/i.test(bruto);
-  res.set('Cache-Control', 'public, max-age=60');
-  res.json({ raposaUrl: valido ? bruto : '' });
-});
-
 router.get('/inicio', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
