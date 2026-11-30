@@ -165,6 +165,41 @@ router.post('/bookings/acompanhar', async (req, res) => {
   }
 });
 
+// Lista os agendamentos que o visitante guardou no navegador (id + contato de cada um).
+router.post('/bookings/meus', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!supabase.enabled()) {
+    return res.status(503).json({ message: 'O chat do agendamento exige o Supabase configurado.' });
+  }
+  if (bloqueado(req.ip)) {
+    return res.status(429).json({ message: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' });
+  }
+  const itens = Array.isArray((req.body || {}).itens) ? req.body.itens.slice(0, 20) : [];
+  const pedidos = new Map();
+  for (const it of itens) {
+    const id = String((it && it.id) || '').trim();
+    const contato = normalizarContato(it && it.contato);
+    if (/^\d{1,15}$/.test(id) && contato) pedidos.set(Number(id), contato);
+  }
+  if (pedidos.size === 0) return res.json({ agendamentos: [] });
+  try {
+    const rows = await supabase.request(
+      `bookings?id=in.(${[...pedidos.keys()].join(',')})&select=*&order=created_at.desc`
+    );
+    const validos = [];
+    let errou = false;
+    for (const ag of rows || []) {
+      if (normalizarContato(ag.contato) === pedidos.get(ag.id)) validos.push(resumoAgendamento(ag));
+      else errou = true;
+    }
+    if (errou) registrarFalha(req.ip);
+    res.json({ agendamentos: validos });
+  } catch (err) {
+    console.error('Erro ao listar agendamentos do visitante:', err);
+    res.status(500).json({ message: 'Não foi possível carregar seus agendamentos.' });
+  }
+});
+
 router.post('/bookings/mensagem', async (req, res) => {
   const ag = await autenticarAgendamento(req, res);
   if (!ag) return;
