@@ -4,6 +4,7 @@ const { entities, gastronomia, oficinas } = require('../data/mockData');
 const { saveBooking } = require('../data/store');
 const cards = require('../data/cards');
 const inicio = require('../data/inicio');
+const supabase = require('../data/supabase');
 
 // Se o gestor já editou a categoria, devolve os cards do banco; senão, os padrões.
 async function responder(res, categoria, padrao) {
@@ -29,6 +30,14 @@ router.get('/entities', (req, res) => {
 router.get('/gastronomia', (req, res) => responder(res, 'gastronomia', gastronomia));
 
 router.get('/oficinas', (req, res) => responder(res, 'oficinas', oficinas));
+
+// Endereço do site Raposa I (experiências e reservas), definido em RAPOSA_URL.
+router.get('/config', (req, res) => {
+  const bruto = (process.env.RAPOSA_URL || '').trim().replace(/\/+$/, '');
+  const valido = /^https?:\/\/[^\s"'<>]+$/i.test(bruto);
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json({ raposaUrl: valido ? bruto : '' });
+});
 
 router.get('/inicio', async (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -68,6 +77,112 @@ router.post('/bookings', async (req, res) => {
     res
       .status(500)
       .json({ message: 'Não foi possível registrar o agendamento agora.' });
+  }
+});
+
+// ===== Chat do agendamento (visitante) =====
+// O visitante entra com o número do agendamento + o contato que informou ao agendar.
+// As mensagens ficam na tabela mensagens_agendamento (as mesmas que o gestor vê no painel).
+
+const FALHAS_MAX = 8;
+const JANELA_MS = 15 * 60 * 1000;
+const falhas = new Map();
+
+function bloqueado(ip) {
+  const f = falhas.get(ip);
+  if (!f || Date.now() - f.inicio > JANELA_MS) return false;
+  return f.qtd >= FALHAS_MAX;
+}
+
+function registrarFalha(ip) {
+  const f = falhas.get(ip);
+  if (!f || Date.now() - f.inicio > JANELA_MS) falhas.set(ip, { inicio: Date.now(), qtd: 1 });
+  else f.qtd += 1;
+}
+
+// Telefones comparam só os dígitos; e-mails/outros comparam sem maiúsculas e espaços.
+function normalizarContato(valor) {
+  const t = String(valor || '').trim().toLowerCase();
+  const digitos = t.replace(/\D/g, '');
+  return digitos.length >= 8 && !t.includes('@') ? digitos : t.replace(/\s+/g, '');
+}
+
+// Devolve { agendamento } se id + contato conferem; caso contrário já responde ao cliente.
+async function autenticarAgendamento(req, res) {
+  if (!supabase.enabled()) {
+    res.status(503).json({ message: 'O chat do agendamento exige o Supabase configurado.' });
+    return null;
+  }
+  if (bloqueado(req.ip)) {
+    res.status(429).json({ message: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' });
+    return null;
+  }
+  const body = req.body || {};
+  const bruto = String(body.id || '').trim().replace(/^#/, '');
+  const contato = normalizarContato(body.contato);
+  if (!/^\d{1,15}$/.test(bruto) || !contato) {
+    registrarFalha(req.ip);
+    res.status(400).json({ message: 'Informe o número do agendamento e o contato usado ao agendar.' });
+    return null;
+  }
+  try {
+    const rows = await supabase.request(`bookings?id=eq.${Number(bruto)}&select=*&limit=1`);
+    const ag = rows && rows[0];
+    if (!ag || normalizarContato(ag.contato) !== contato) {
+      registrarFalha(req.ip);
+      res.status(404).json({ message: 'Não encontramos um agendamento com esse número e contato.' });
+      return null;
+    }
+    return ag;
+  } catch (err) {
+    console.error('Erro ao consultar agendamento:', err);
+    res.status(500).json({ message: 'Não foi possível consultar o agendamento agora.' });
+    return null;
+  }
+}
+
+function resumoAgendamento(ag) {
+  return { id: ag.id, nome: ag.nome, data: ag.data_desejada, pessoas: ag.pessoas, experiencia: ag.experiencia };
+}
+
+async function mensagensDoAgendamento(id) {
+  return (
+    (await supabase.request(
+      `mensagens_agendamento?agendamento_id=eq.${id}&select=id,remetente,mensagem,criado_em&order=criado_em.asc&limit=500`
+    )) || []
+  );
+}
+
+router.post('/bookings/acompanhar', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const ag = await autenticarAgendamento(req, res);
+  if (!ag) return;
+  try {
+    res.json({ agendamento: resumoAgendamento(ag), mensagens: await mensagensDoAgendamento(ag.id) });
+  } catch (err) {
+    console.error('Erro ao carregar mensagens do agendamento:', err);
+    res.status(500).json({ message: 'Não foi possível carregar as mensagens.' });
+  }
+});
+
+router.post('/bookings/mensagem', async (req, res) => {
+  const ag = await autenticarAgendamento(req, res);
+  if (!ag) return;
+  const mensagem = String((req.body || {}).mensagem || '').trim();
+  if (!mensagem) return res.status(400).json({ message: 'A mensagem não pode estar vazia.' });
+  if (mensagem.length > 1000) {
+    return res.status(400).json({ message: 'A mensagem pode ter no máximo 1000 caracteres.' });
+  }
+  try {
+    const rows = await supabase.request('mensagens_agendamento', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ agendamento_id: ag.id, remetente: 'usuario', mensagem }),
+    });
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    console.error('Erro ao enviar mensagem do agendamento:', err);
+    res.status(500).json({ message: 'Não foi possível enviar a mensagem.' });
   }
 });
 
