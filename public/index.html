@@ -83,6 +83,7 @@
         <nav class="nav" aria-label="Principal">
           <button onclick="openTab('inicio')" id="btn-inicio" class="tab-btn is-active" aria-current="page">Início</button>
           <button onclick="openTab('gastronomia')" id="btn-gastronomia" class="tab-btn">Gastronomia</button>
+          <button onclick="openTab('oficinas')" id="btn-oficinas" class="tab-btn">Oficinas</button>
           <button onclick="openTab('agendar')" id="btn-agendar" class="tab-btn">Agendar</button>
           <button onclick="openTab('entidades')" id="btn-entidades" class="tab-btn">Entidades Lendárias</button>
           <a href="#" id="btn-login" class="nav__login">Login</a>
@@ -98,6 +99,7 @@
       <div id="mobile-menu" class="mobile-menu hidden">
         <button type="button" onclick="openTab('inicio'); toggleMobileMenu();" class="mobile-menu__link">Início</button>
         <button type="button" onclick="openTab('gastronomia'); toggleMobileMenu();" class="mobile-menu__link">Gastronomia</button>
+        <button type="button" onclick="openTab('oficinas'); toggleMobileMenu();" class="mobile-menu__link">Oficinas</button>
         <button type="button" onclick="openTab('agendar'); toggleMobileMenu();" class="mobile-menu__link">Agendar</button>
         <button type="button" onclick="openTab('entidades'); toggleMobileMenu();" class="mobile-menu__link">Entidades Lendárias</button>
         <button type="button" id="btn-login-mobile" class="mobile-menu__login">Login</button>
@@ -162,11 +164,17 @@
             </a>
           </div>
 
-          <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div class="rounded-lg border border-white/10 bg-white/5 p-4">
               <h3 class="font-semibold text-white">Gastronomia</h3>
               <p class="mt-1 text-sm text-neutral-300">
                 Gerenciar pratos, ingredientes e saberes culinários.
+              </p>
+            </div>
+            <div class="rounded-lg border border-white/10 bg-white/5 p-4">
+              <h3 class="font-semibold text-white">Oficinas</h3>
+              <p class="mt-1 text-sm text-neutral-300">
+                Organizar atividades, vivências e oficinas culturais.
               </p>
             </div>
             <div class="rounded-lg border border-white/10 bg-white/5 p-4">
@@ -259,7 +267,7 @@
           <div class="shell">
             <div class="sec-head reveal">
               <h2 class="display">Saberes e experiências</h2>
-              <p class="lede">Gastronomia, experiências e as narrativas da cosmologia Macuxi: três portas para conhecer a Raposa I.</p>
+              <p class="lede">Gastronomia, oficinas, agendamento e as narrativas da cosmologia Macuxi: portas para conhecer a Raposa I.</p>
             </div>
 
             <!-- Capas dos portais: para usar uma foto dedicada, troque o caminho em --foto (use ../img/nome.jpg: o caminho é relativo à pasta css). -->
@@ -274,11 +282,21 @@
                   <span class="portal__link">Ver gastronomia</span>
                 </span>
               </a>
-              <a class="portal reveal" href="#agendar" onclick="openTab('agendar'); return false;" style="--d:120ms;
+              <a class="portal reveal" href="#oficinas" onclick="openTab('oficinas'); return false;" data-cat="oficinas" style="--d:120ms;
                  --foto:url('../img/aldeia-casas.jpg'); --pos:10% 100%">
                 <span class="portal__img" aria-hidden="true"></span>
                 <span class="portal__body">
                   <svg class="portal__icon icon" aria-hidden="true"><use href="#i-pot" /></svg>
+                  <span class="portal__title">Oficinas</span>
+                  <span class="portal__text">Vivências de panelas de barro, trilhas e arco e flecha.</span>
+                  <span class="portal__link">Ver oficinas</span>
+                </span>
+              </a>
+              <a class="portal reveal" href="#agendar" onclick="openTab('agendar'); return false;" style="--d:180ms;
+                 --foto:url('../img/aldeia-casas.jpg'); --pos:10% 100%">
+                <span class="portal__img" aria-hidden="true"></span>
+                <span class="portal__body">
+                  <svg class="portal__icon icon" aria-hidden="true"><use href="#i-calendar" /></svg>
                   <span class="portal__title">Agendar</span>
                   <span class="portal__text">Peça sua visita à comunidade e acompanhe a conversa sobre o agendamento.</span>
                   <span class="portal__link">Agendar experiência</span>
@@ -438,6 +456,20 @@
         </div>
         <div class="shell page-body">
           <div id="gastronomia-grid" class="card-grid"></div>
+        </div>
+      </section>
+
+      <!-- ABA 3: OFICINAS -->
+      <section id="tab-oficinas" class="tab-content hidden">
+        <div class="page-hero" style="--img:url('../img/aldeia-casas.jpg')">
+          <div class="shell">
+            <h2 class="display">Oficinas &amp; Saberes Práticos</h2>
+            <p class="lede">Vivências de panelas de barro, trilhas e arco e flecha. Explore os carrosséis, lendas e registros multimídia.</p>
+            <button type="button" onclick="abrirEditor('oficinas', null)" class="gestor-only btn-edit">＋ Adicionar card</button>
+          </div>
+        </div>
+        <div class="shell page-body">
+          <div id="oficinas-grid" class="card-grid"></div>
         </div>
       </section>
 
@@ -828,6 +860,7 @@
             <ul class="footer__links">
               <li><button type="button" onclick="openTab('inicio')">Início</button></li>
               <li><button type="button" onclick="openTab('gastronomia')">Gastronomia</button></li>
+              <li><button type="button" onclick="openTab('oficinas')">Oficinas</button></li>
               <li><button type="button" onclick="openTab('agendar')">Agendar</button></li>
               <li><button type="button" onclick="openTab('entidades')">Entidades Lendárias</button></li>
             </ul>
@@ -1367,6 +1400,59 @@
               'Na cosmovisão Macuxi, os seres e espíritos que habitam as matas, os lagos e as águas da Raposa I são guardiões do equilíbrio ecológico e espiritual. A tradição ensina que nada deve ser retirado com ganância ou descuido: a caça, a pesca e o convívio com a natureza seguem regras de respeito e reciprocidade. Essa visão ancestral sustenta até hoje a conservação da sociobiodiversidade local.',
           },
         ],
+        oficinas: [
+          {
+            id: 1,
+            titulo: 'Panela de Barro',
+            subtitulo: 'A Alma do Povo Macuxi',
+            icone: '🏺',
+            descricao:
+              'Oficina de moldagem e queima de barro com as artesãs da associação local, utilizando areias vermelha e branca.',
+            imagem:
+              'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=800&q=80',
+            imagens: [
+              'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=800&q=80',
+              'https://images.unsplash.com/photo-1511919884226-fd3cad34687c?auto=format&fit=crop&w=800&q=80',
+            ],
+            lendaTitulo: 'Barro, Areia e Paciência nas Mãos das Artesãs',
+            lenda:
+              'Na oficina de panela de barro, as artesãs da comunidade ensinam como escolher e misturar o barro com areias — como a vermelha e a branca — para que a peça suporte o calor do fogo sem trincar. Cada curva moldada à mão carrega tempo de secagem, técnica apurada e história familiar, mantendo viva uma arte central para a cultura e o sustento da Raposa I.',
+          },
+          {
+            id: 2,
+            titulo: 'Trilha da Cachoeira',
+            subtitulo: 'Imersão na Natureza',
+            icone: '💧',
+            descricao:
+              'Caminhada guiada por condutores locais com paradas para banho, contemplação da paisagem e resgate histórico.',
+            imagem:
+              'https://images.unsplash.com/photo-1432821596592-e2c18b78144f?auto=format&fit=crop&w=800&q=80',
+            imagens: [
+              'https://images.unsplash.com/photo-1432821596592-e2c18b78144f?auto=format&fit=crop&w=800&q=80',
+              'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80',
+            ],
+            lendaTitulo: 'Caminhos Guiados entre Raízes, Sombras e Águas Claras',
+            lenda:
+              'A trilha conduzida pelos moradores transforma a caminhada em uma aula a céu aberto sobre território, plantas e histórias locais. Ao longo do percurso, os guias apontam referências naturais e tradições da comunidade até o encontro com a água, onde o banho e a contemplação renovam o corpo e aprofundam o respeito pela floresta.',
+          },
+          {
+            id: 3,
+            titulo: 'Arco e Flecha',
+            subtitulo: 'Tradição Milenar',
+            icone: '🏹',
+            descricao:
+              'Vivência sobre a confecção de hastes, penas estabilizadoras e prática de tiro ao alvo tradicional.',
+            imagem:
+              'https://images.unsplash.com/photo-1511919884226-fd3cad34687c?auto=format&fit=crop&w=800&q=80',
+            imagens: [
+              'https://images.unsplash.com/photo-1511919884226-fd3cad34687c?auto=format&fit=crop&w=800&q=80',
+              'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=800&q=80',
+            ],
+            lendaTitulo: 'Precisão, Calma e Escuta no Ofício Tradicional',
+            lenda:
+              'A prática do arco e flecha reúne habilidade manual e domínio emocional. Aprender a escolher materiais, preparar a haste, ajustar as penas e alinhar a mira exige foco, respiração calma e respeito ao instrumento. Transmitida desde cedo na comunidade, a vivência aproxima o visitante de um saber ancestral ligado à destreza e à convivência com o ambiente.',
+          },
+        ],
         gastronomia: [
           {
             id: 1,
@@ -1763,6 +1849,7 @@
         const mapaGrid = {
           entidades: 'entities-grid',
           gastronomia: 'gastronomia-grid',
+          oficinas: 'oficinas-grid',
         };
 
         if (Array.isArray(itens) && itens.length > 0 && itens[0].fromDb) {
@@ -1831,7 +1918,7 @@
 
       // Se o gestor enviou uma foto própria para o primeiro card da categoria, ela vira a capa do portal na home.
       function atualizarCapasCategorias() {
-        ['gastronomia', 'entidades'].forEach((cat) => {
+        ['gastronomia', 'oficinas', 'entidades'].forEach((cat) => {
           const portal = document.querySelector(`.portal[data-cat="${cat}"]`);
           const primeiro = (dadosLocais[cat] || [])[0];
           if (!portal || !primeiro || !primeiro.fromDb) return;
@@ -1847,10 +1934,12 @@
       // --- EDIÇÃO DE CARDS (somente gestor) ---
       const NOME_CATEGORIA = {
         gastronomia: 'Gastronomia',
+        oficinas: 'Oficinas',
         entidades: 'Entidades Lendárias',
       };
       const ROTA_CATEGORIA = {
         gastronomia: '/gastronomia',
+        oficinas: '/oficinas',
         entidades: '/entities',
       };
       const MAX_FOTOS = 8;
@@ -2361,11 +2450,13 @@
       async function fetchApiData() {
         renderCards('entities-grid', dadosLocais.entidades, 'entidades');
         renderCards('gastronomia-grid', dadosLocais.gastronomia, 'gastronomia');
+        renderCards('oficinas-grid', dadosLocais.oficinas, 'oficinas');
 
         try {
-          const [entitiesRes, gasRes] = await Promise.all([
+          const [entitiesRes, gasRes, ofRes] = await Promise.all([
             fetch(`${API_ORIGIN_URL}/entities`),
             fetch(`${API_ORIGIN_URL}/gastronomia`),
+            fetch(`${API_ORIGIN_URL}/oficinas`),
           ]);
 
           if (entitiesRes.ok) {
@@ -2373,6 +2464,9 @@
           }
           if (gasRes.ok) {
             sincronizarCategoriaNaTela('gastronomia', await gasRes.json());
+          }
+          if (ofRes.ok) {
+            sincronizarCategoriaNaTela('oficinas', await ofRes.json());
           }
         } catch (error) {
           console.log('Modo estático/mock ativo.');
