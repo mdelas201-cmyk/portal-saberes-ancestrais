@@ -38,18 +38,34 @@ function fromRow(row) {
 }
 
 async function saveSupabase(b) {
-  const rows = await supabase.request('bookings', {
-    method: 'POST',
-    headers: { Prefer: 'return=representation' },
-    body: JSON.stringify({
-      nome: b.nome,
-      contato: b.contato,
-      data_desejada: b.data,
-      pessoas: b.pessoas,
-      experiencia: b.experiencia,
-      restricoes: b.restricoes,
-    }),
-  });
+  const base = {
+    nome: b.nome,
+    contato: b.contato,
+    data_desejada: b.data,
+    pessoas: b.pessoas,
+    experiencia: b.experiencia,
+    restricoes: b.restricoes,
+  };
+  const enviar = (corpo) =>
+    supabase.request('bookings', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(corpo),
+    });
+
+  let rows;
+  if (b.usuarioId) {
+    try {
+      rows = await enviar({ ...base, usuario_id: b.usuarioId });
+    } catch (err) {
+      // Coluna usuario_id ainda não criada no banco: salva o pedido sem o vínculo com a conta.
+      if (err.code !== 'PGRST204' && err.code !== '42703') throw err;
+      console.error('A coluna bookings.usuario_id não existe; rode o SQL de supabase/migration_agendamento_conta.sql');
+      rows = await enviar(base);
+    }
+  } else {
+    rows = await enviar(base);
+  }
   return fromRow(rows[0]);
 }
 
