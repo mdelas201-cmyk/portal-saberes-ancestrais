@@ -59,7 +59,7 @@ router.post('/bookings', auth.requireUser, async (req, res) => {
       pessoas: Math.min(Math.max(Number(pessoas) || 1, 1), 100),
       experiencia: String(experiencia || '').slice(0, 80),
       restricoes: String(restricoes || '').slice(0, 500),
-      usuarioId: req.user.id || null,
+      usuarioId: idDaConta(req),
     });
 
     res.status(201).json({
@@ -89,6 +89,12 @@ function resumoAgendamento(ag) {
   return { id: ag.id, nome: ag.nome, data: ag.data_desejada, pessoas: ag.pessoas, experiencia: ag.experiencia };
 }
 
+// Id da conta (no Supabase é um uuid); só aceita caracteres seguros para ir na consulta.
+function idDaConta(req) {
+  const id = String((req.user && req.user.id) || '');
+  return /^[0-9A-Za-z-]{1,64}$/.test(id) ? id : null;
+}
+
 function erroColuna(err) {
   return err && (err.code === '42703' || err.code === 'PGRST204' || /usuario_id/.test(err.message || ''));
 }
@@ -105,13 +111,14 @@ function respostaErro(res, err, msg) {
 async function agendamentoDoUsuario(req, res) {
   if (!exigirSupabase(res)) return null;
   const id = String(req.params.id || '');
-  if (!/^\d{1,15}$/.test(id) || !req.user.id) {
+  const conta = idDaConta(req);
+  if (!/^\d{1,15}$/.test(id) || !conta) {
     res.status(404).json({ message: 'Agendamento não encontrado.' });
     return null;
   }
   try {
     const rows = await supabase.request(
-      `bookings?id=eq.${Number(id)}&usuario_id=eq.${Number(req.user.id)}&select=*&limit=1`
+      `bookings?id=eq.${Number(id)}&usuario_id=eq.${encodeURIComponent(conta)}&select=*&limit=1`
     );
     if (!rows || !rows[0]) {
       res.status(404).json({ message: 'Agendamento não encontrado.' });
@@ -127,10 +134,11 @@ async function agendamentoDoUsuario(req, res) {
 router.get('/bookings/meus', auth.requireUser, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (!exigirSupabase(res)) return;
-  if (!req.user.id) return res.json({ agendamentos: [] }); // gestor não tem pedidos próprios
+  const conta = idDaConta(req);
+  if (!conta) return res.json({ agendamentos: [] }); // gestor não tem pedidos próprios
   try {
     const rows = await supabase.request(
-      `bookings?usuario_id=eq.${Number(req.user.id)}&select=*&order=created_at.desc&limit=100`
+      `bookings?usuario_id=eq.${encodeURIComponent(conta)}&select=*&order=created_at.desc&limit=100`
     );
     res.json({ agendamentos: (rows || []).map(resumoAgendamento) });
   } catch (err) {
